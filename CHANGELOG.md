@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/baz-scm/baz-plugin/compare/v0.15.3...v0.16.0) (2026-12-10)
+
+
+### Features
+
+* **hooks:** suggest a Baz review after the agent edits repo files ([#70](https://github.com/baz-scm/baz-plugin/issues/70)) ([aa2b48c](https://github.com/baz-scm/baz-plugin/commit/aa2b48cbf803a172957af448aa0b242535a5b77f))
+
 ## [0.15.3](https://github.com/baz-scm/baz-plugin/compare/v0.15.2...v0.15.3) (2026-11-19)
 
 
