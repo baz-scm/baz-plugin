@@ -37,6 +37,10 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/plan-complete.js\" claude-code"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/review-nudge.js\" claude-code"
           }
         ]
       },

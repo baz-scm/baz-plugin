@@ -577,6 +577,82 @@ test('repo lists in both namespaces are merged', ({ env }) => {
   }
 });
 
+// --- review nudge -----------------------------------------------------------
+
+console.log('\nreview nudge');
+
+function gitRepo(tmp) {
+  const repo = path.join(tmp, 'repo');
+  fs.mkdirSync(repo);
+  cp.spawnSync('git', ['init', '-q', repo]);
+  return repo;
+}
+
+function nudge(payload, opts) {
+  const out = runHook('review-nudge.js', payload, opts);
+  assert.strictEqual(out.code, 0, `exit ${out.code}, stderr: ${out.stderr}`);
+  return out.stdout ? JSON.parse(out.stdout).hookSpecificOutput : null;
+}
+
+test('review-nudge fires on a repo file, once per session', ({ tmp, env }) => {
+  const repo = gitRepo(tmp);
+  const payload = {
+    session_id: 'rn1', cwd: repo,
+    tool_name: 'Write', tool_input: { file_path: path.join(repo, 'a.js') },
+  };
+  const first = nudge(payload, { env });
+  assert.ok(first, 'no output on a repo file');
+  assert.strictEqual(first.hookEventName, 'PostToolUse');
+  assert.ok(first.additionalContext.includes('`/baz:review uncommitted`'),
+    `wrong invocation: ${first.additionalContext}`);
+  assert.strictEqual(nudge(payload, { env }), null, 'fired twice in one session');
+  assert.ok(nudge({ ...payload, session_id: 'rn2' }, { env }), 'new session got no nudge');
+});
+
+test('review-nudge works on a Codex apply_patch payload', ({ tmp, env }) => {
+  const repo = gitRepo(tmp);
+  const out = nudge({
+    session_id: 'rncx', cwd: repo, tool_name: 'apply_patch',
+    tool_input: { command: '*** Begin Patch\n*** Add File: src/b.js\n+x\n*** End Patch\n' },
+  }, { env, vendor: 'codex' });
+  assert.ok(out, 'no output on a Codex patch');
+  assert.ok(out.additionalContext.includes('the `review` skill'),
+    `wrong invocation: ${out.additionalContext}`);
+});
+
+test('review-nudge is silent on plan files and outside the repo', ({ tmp, home, env }) => {
+  const repo = gitRepo(tmp);
+  const dir = scratchDirFor(env);
+  fs.mkdirSync(path.join(home, '.claude', 'plans'), { recursive: true });
+  const outside = fs.mkdtempSync(path.join(tmp, 'outside-'));
+  for (const file of [
+    path.join(dir, '.baz-plan-rnq.md'),
+    path.join(repo, '.baz-plan-rnq.md'),
+    path.join(home, '.claude', 'plans', 'p.md'),
+    path.join(outside, 'c.js'),
+  ]) {
+    const out = nudge({
+      session_id: 'rnq', cwd: repo, tool_name: 'Write', tool_input: { file_path: file },
+    }, { env });
+    assert.strictEqual(out, null, `fired on ${file}`);
+  }
+  assert.strictEqual(nudge({
+    session_id: 'rnq', cwd: outside, tool_name: 'Write',
+    tool_input: { file_path: path.join(outside, 'c.js') },
+  }, { env }), null, 'fired with no git repo');
+  assert.ok(!fs.existsSync(path.join(dir, '.baz-review-nudge-rnq.json')), 'marker written without a nudge');
+});
+
+test('session-end clears the review-nudge marker when terminal', ({ env }) => {
+  const dir = scratchDirFor(env);
+  const marker = path.join(dir, '.baz-review-nudge-rnend.json');
+  fs.writeFileSync(marker, '{}');
+  runHook('session-end.js', { session_id: 'rnend' }, { env, vendor: 'codex' });
+  assert.ok(fs.existsSync(marker), 'codex Stop deleted the marker mid-session');
+  runHook('session-end.js', { session_id: 'rnend' }, { env });
+  assert.ok(!fs.existsSync(marker), 'marker left after session end');
+});
+
 // --- counters and cleanup ---------------------------------------------------
 
 console.log('\ncounters and cleanup');
