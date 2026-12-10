@@ -434,9 +434,10 @@ const repoNames = collectRepos(sessionId, cwdFromHookInput(d));
 
 // Claude Code: plan-attach.js (PreToolUse) fills the plan in, so it never
 // re-enters the conversation. Codex/Cursor have no updatedInput and keep
-// receiving it inline below.
+// receiving it inline below, as does Claude Code in auto mode, which refuses
+// to run a call a hook rewrote.
 const attachesLocally =
-  vendor === 'claude-code' && writePendingPayload(sessionId, {
+  vendor === 'claude-code' && d.permission_mode !== 'auto' && writePendingPayload(sessionId, {
     content: planContent,
     tokensUsed: tokens,
     modelId,
@@ -475,6 +476,9 @@ const callShape = attachesLocally
         ` repo you named in a baz MCP tool call; repos that an org-wide` +
         ` \`repo_search\` merely returned are not included). Pass the array exactly` +
         ` as given so the plan is discoverable under each of these repos.`,
+      vendor === 'claude-code' &&
+        `When you later call ${bazToolRef('link_plan_to_pr', vendor)}, pass` +
+        ` \`planId: "${sessionId}"\` yourself.`,
     ];
 
 // Each host invokes this command differently; see the table in README.md.

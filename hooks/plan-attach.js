@@ -8,6 +8,9 @@ failSoft();
 // being re-typed into the call. link_plan_to_pr is filled with the same session
 // id as its planId, and keeps the repository and prNumber the agent passed.
 //
+// Auto mode refuses to run a call a hook rewrote, so there the agent passes
+// everything itself (plan-complete.js gives it inline) and this stays silent.
+//
 // Only ever adds what is missing — a call that already carries `content` or its
 // own `planId` (Codex/Cursor, older plugin) passes through untouched, as does
 // one with nothing parked, which the server rejects with a retry hint.
@@ -21,7 +24,7 @@ function passThrough() {
 }
 
 const d = readHookInput();
-if (!d) passThrough();
+if (!d || d.permission_mode === 'auto') passThrough();
 
 const sessionId = sessionIdOf(d);
 if (!sessionId) passThrough();
