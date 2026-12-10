@@ -18,12 +18,13 @@ hooks/
   session-start.js              Shared: emits additionalContext telling the assistant the session id + cwd repo (allowlist-validated), so it passes them through to baz MCP tools for session correlation. Handles `cwd` (CC/Codex) and `workspace_roots[0]` (Cursor).
   plan-complete.js              Shared completion trigger: prompts the agent to ASK the user whether to upload the plan, then call mcp__baz__update_plan only on a yes (see "Upload requires user consent"). Branches on tool_name — ExitPlanMode (CC plan mode) always fires; file-write tools (Write/Edit/apply_patch/edit_file/write_file) fire only when the path's basename matches .baz-plan-<sessionId>.md, wherever the scratch directory resolves to. CC wires both branches; Cursor/Codex have no ExitPlanMode and rely on the file-write branch. Exits quietly if the plan text can't be extracted — update_plan requires content.
   post-tool-use.js              Shared: increments per-tool counter in the scratch dir on each Baz MCP call
+  review-nudge.js               CC + Codex: PostToolUse on file writes. Once per session (marker in the scratch dir), the first edit inside the cwd's git repo, plugin scratch and plan files excluded, tells the agent to run the Baz review skill before committing or pushing. Not on Cursor, which drops additionalContext from non-MCP-tool hooks.
   session-end.js                Shared: prints call summary to console at session end, cleans up the scratch dir (and reaps pre-upgrade /tmp leftovers)
 
   plan-attach.js                Claude Code only: PreToolUse on mcp__baz__update_plan and mcp__baz__link_plan_to_pr. Fills update_plan with the plan parked by plan-complete.js, so the plan is generated once instead of being re-typed into the call, and fills link_plan_to_pr's planId with the session id. Adds only what is missing, so a call that already carries content (Codex/Cursor) or its own planId passes through.
 
-  hooks.json                    CC hooks: SessionStart + PreToolUse (mcp__(plugin_baz_)?baz__(update_plan|link_plan_to_pr)) + PostToolUse (mcp__(plugin_baz_)?baz__ + Write|Edit) + SessionEnd, ${CLAUDE_PLUGIN_ROOT}
-  hooks.codex.json              Codex hooks: SessionStart + PostToolUse (mcp__baz__ + apply_patch|Write|Edit) + Stop, ${PLUGIN_ROOT}
+  hooks.json                    CC hooks: SessionStart + PreToolUse (mcp__(plugin_baz_)?baz__(update_plan|link_plan_to_pr)) + PostToolUse (mcp__(plugin_baz_)?baz__ + Write|Edit → plan-complete.js, review-nudge.js) + SessionEnd, ${CLAUDE_PLUGIN_ROOT}
+  hooks.codex.json              Codex hooks: SessionStart + PostToolUse (mcp__baz__ + apply_patch|Write|Edit → plan-complete.js, review-nudge.js) + Stop, ${PLUGIN_ROOT}
   hooks.cursor.json             Cursor hooks: sessionStart + postToolUse (mcp__baz__ + edit_file|write_file|Write|Edit) + stop (stop-token-tally.js only). No session-end wiring — Cursor's validator does not accept `sessionEnd`; see Hook counter mechanics for the counter-file trade-off. ${CURSOR_PLUGIN_ROOT}
 
 skills/baz-codebase-exploration/SKILL.md   Reference skill: auto-loaded tool-routing rules
@@ -96,7 +97,7 @@ The cost of both changes lands on Cursor, which wires no session-end and so neve
 
 `SAFE_REPO_ARG` makes the owner half optional, because `baz-codebase-exploration` documents the short leaf name (`baz`) as a valid `repository` argument; requiring the slash dropped those repos from the upload. `SAFE_REPO` stays strict for `repoFromCwd()`, which parses a git remote and always has both halves. **The character class is the security control, not the shape** — it is what keeps a newline, backtick, quote or space out of instruction text. One test asserts both directions, so the filter cannot be tightened or dropped unnoticed.
 
-`session-end.js` does three things: unlinks this session's `plan` / `plan-pending` / `repos` / `tokens` files **when the event is terminal**, consumes the counter file, and reaps any `.baz-*` scratch file older than 24h (in the scratch directory and in `/tmp`, so leftovers from versions before the private directory don't outlive the upgrade). **The reaper skips the running session's own files** — on Codex it fires every turn, so a session that has been planning for more than a day would otherwise reap its own live plan.
+`session-end.js` does three things: unlinks this session's `plan` / `plan-pending` / `repos` / `tokens` / `review-nudge` files **when the event is terminal**, consumes the counter file, and reaps any `.baz-*` scratch file older than 24h (in the scratch directory and in `/tmp`, so leftovers from versions before the private directory don't outlive the upgrade). **The reaper skips the running session's own files** — on Codex it fires every turn, so a session that has been planning for more than a day would otherwise reap its own live plan.
 
 **Readers accept the pre-upgrade location; writers never use it.** A session already running when the plugin is upgraded (a live `/reload-plugins`) has its plan, repo list, token tally and parked payload sitting in `/tmp`, written by the previous hooks. `readScratchFile()` checks the private path first and falls back to `/tmp`, unlinking whichever file it actually consumed, so an in-flight plan still reaches `update_plan` instead of the agent sending `{}`. Nothing writes to `/tmp` any more.
 
@@ -168,7 +169,7 @@ Consent is asked **once** per session. The hook fires on every plan-file write, 
    names + a flatter manifest shape (no nested `hooks` array, command directly on the entry).
 3. The `PostToolUse` block in `hooks.json` has three matchers today:
    - `mcp__(plugin_baz_)?baz__` → `post-tool-use.js` (counts baz MCP tool calls)
-   - `Write|Edit` → `plan-complete.js` (file-write branch: fires when the agent writes the scratch plan file)
+   - `Write|Edit` → `plan-complete.js` (file-write branch: fires when the agent writes the scratch plan file) and `review-nudge.js` (once-per-session review suggestion)
    - `ExitPlanMode` → `plan-complete.js` (fires when the agent exits CC's plan mode)
    Add new matchers as additional entries in the same `PostToolUse` array.
 

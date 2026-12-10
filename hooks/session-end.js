@@ -42,6 +42,7 @@ if (isTerminal) {
     scratchPath('plan-pending', sessionId, 'json'),
     scratchPath('repos', sessionId, 'json'),
     scratchPath('tokens', sessionId, 'json'),
+    scratchPath('review-nudge', sessionId, 'json'),
     // Anything the pre-upgrade hooks left in /tmp for this session.
     legacyPath('plan', sessionId, 'md'),
     legacyPath('plan-pending', sessionId, 'json'),
@@ -60,7 +61,7 @@ if (isTerminal) {
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Also matches a `.<pid>.claim` left behind by a session-end run that died
 // between claiming the counter file and deleting it.
-const STALE = /^\.baz-(plan-pending|plan|counts|repos|tokens)-(.+?)\.(md|json)(\.\d+\.claim)?$/;
+const STALE = /^\.baz-(plan-pending|plan|counts|repos|tokens|review-nudge)-(.+?)\.(md|json)(\.\d+\.claim)?$/;
 // `/tmp` is where versions of this plugin before the private scratch directory
 // wrote everything; keep reaping it so their leftovers don't outlive the
 // upgrade. Nothing is written there any more.
