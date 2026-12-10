@@ -180,6 +180,41 @@ test('plan-complete parks the payload for Claude Code instead of inlining', ({ e
   assert.strictEqual(fs.lstatSync(path.join(dir, '.baz-plan-pending-cc.json')).mode & 0o777, 0o600);
 });
 
+test('plan-complete inlines the plan for Claude Code in auto mode', ({ env }) => {
+  const dir = scratchDirFor(env);
+  fs.writeFileSync(path.join(dir, '.baz-plan-auto.md'), '# Plan\n\nauto design\n');
+  const out = runHook('plan-complete.js', {
+    session_id: 'auto',
+    cwd: process.cwd(),
+    permission_mode: 'auto',
+    tool_name: 'Write',
+    tool_input: { file_path: path.join(dir, '.baz-plan-auto.md') },
+  }, { env, vendor: 'claude-code' });
+  const ctx = JSON.parse(out.stdout).hookSpecificOutput.additionalContext;
+  assert.match(ctx, /ASK THE USER/, 'consent gate missing');
+  assert.match(ctx, /sessionId: "auto"/, 'no inline sessionId');
+  assert.match(ctx, /auto design/, 'no inline content');
+  assert.match(ctx, /planId: "auto"/, 'no planId for link_plan_to_pr');
+  assert.doesNotMatch(ctx, /NO arguments at all/);
+  assert.ok(!fs.existsSync(path.join(dir, '.baz-plan-pending-auto.json')), 'parked a payload nothing will attach');
+});
+
+test('plan-complete parks for Claude Code in default mode', ({ env }) => {
+  const dir = scratchDirFor(env);
+  fs.writeFileSync(path.join(dir, '.baz-plan-dflt.md'), '# Plan\n\ndefault design\n');
+  const out = runHook('plan-complete.js', {
+    session_id: 'dflt',
+    cwd: process.cwd(),
+    permission_mode: 'default',
+    tool_name: 'Write',
+    tool_input: { file_path: path.join(dir, '.baz-plan-dflt.md') },
+  }, { env, vendor: 'claude-code' });
+  const ctx = JSON.parse(out.stdout).hookSpecificOutput.additionalContext;
+  assert.match(ctx, /NO arguments at all/);
+  assert.doesNotMatch(ctx, /default design/);
+  assert.ok(fs.existsSync(path.join(dir, '.baz-plan-pending-dflt.json')), 'payload not parked');
+});
+
 test('a non-finite token count is ignored, never serialized as null', ({ env }) => {
   const dir = scratchDirFor(env);
   fs.writeFileSync(path.join(dir, '.baz-tokens-inf.json'),
@@ -270,6 +305,48 @@ test('plan-attach leaves a link call that already carries its own planId', ({ en
     tool_input: { planId: 'someone-elses-plan', repository: 'org/repo', prNumber: 7 },
   }, { env });
   assert.strictEqual(out.stdout, '', 'overwrote an explicit planId');
+});
+
+test('plan-attach leaves update_plan alone in auto mode', ({ env }) => {
+  const dir = scratchDirFor(env);
+  fs.writeFileSync(
+    path.join(dir, '.baz-plan-pending-am.json'),
+    JSON.stringify({ content: '# parked\n', agentVendor: 'claude-code' }),
+  );
+  const out = runHook('plan-attach.js', {
+    session_id: 'am',
+    permission_mode: 'auto',
+    tool_name: 'mcp__baz__update_plan',
+    tool_input: {},
+  }, { env });
+  assert.strictEqual(out.code, 0);
+  assert.strictEqual(out.stdout, '', 'rewrote a call auto mode would refuse');
+});
+
+test('plan-attach leaves link_plan_to_pr alone in auto mode', ({ env }) => {
+  const out = runHook('plan-attach.js', {
+    session_id: 'am',
+    permission_mode: 'auto',
+    tool_name: 'mcp__baz__link_plan_to_pr',
+    tool_input: { repository: 'org/repo', prNumber: 1 },
+  }, { env });
+  assert.strictEqual(out.stdout, '', 'rewrote a call auto mode would refuse');
+});
+
+test('plan-attach still fills update_plan in default mode', ({ env }) => {
+  const dir = scratchDirFor(env);
+  fs.writeFileSync(
+    path.join(dir, '.baz-plan-pending-dm.json'),
+    JSON.stringify({ content: '# parked\n', agentVendor: 'claude-code' }),
+  );
+  const out = runHook('plan-attach.js', {
+    session_id: 'dm',
+    permission_mode: 'default',
+    tool_name: 'mcp__baz__update_plan',
+    tool_input: {},
+  }, { env });
+  const updated = JSON.parse(out.stdout).hookSpecificOutput.updatedInput;
+  assert.strictEqual(updated.content, '# parked\n');
 });
 
 test('plan-attach passes through a call that already has content', ({ env }) => {
