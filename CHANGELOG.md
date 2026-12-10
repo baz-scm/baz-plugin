@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/baz-scm/baz-plugin/compare/v0.16.0...v0.16.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **hooks:** upload plans in Claude Code auto mode ([#72](https://github.com/baz-scm/baz-plugin/issues/72)) ([0f177d5](https://github.com/baz-scm/baz-plugin/commit/0f177d510ee44352d872e5e96fbe0da44d501bdb))
+
 ## [0.16.0](https://github.com/baz-scm/baz-plugin/compare/v0.15.3...v0.16.0) (2026-12-10)
 
 
