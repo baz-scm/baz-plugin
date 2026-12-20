@@ -61,7 +61,7 @@ The plugin also ships a planning command, **`/baz:plan-with-baz`**. Run it with 
 /baz:plan-with-baz add rate limiting to the public API
 ```
 
-It explores the relevant repos with the Baz tools — including repos you haven't checked out — and writes a structured implementation plan you sign off on before any code is written. The agent stays read-only until you approve, so nothing in your working tree changes while it plans. The agent can also load the skill on its own, so an automated process can run it too.
+It explores the relevant repos with the Baz tools — including repos you haven't checked out — loads the skills your org configured in Baz for the task, and writes a structured implementation plan that follows them, which you sign off on before any code is written. The agent stays read-only until you approve, so nothing in your working tree changes while it plans. The agent can also load the skill on its own, so an automated process can run it too.
 
 | Platform | How to invoke |
 |---|---|
@@ -94,7 +94,7 @@ It reads every comment and prints one table — what each asks, whether the clai
 
 ## Review command
 
-**`/baz:review`** reviews your changes the way a reviewer with the whole org's code in front of them would. It resolves a diff, reads the changed files for context, pulls the review guidelines your org configured in Baz so it judges the change by your standards rather than the model's defaults — including the calibrations that say what *not* to flag — then uses the Baz tools to check the change against repos you don't have checked out — the caller in another service that still passes the old signature, the consumer that reads a field you just renamed, the registration site your new enum value is missing from.
+**`/baz:review`** reviews your changes the way a reviewer with the whole org's code in front of them would. It resolves a diff, reads the changed files for context, pulls the review guidelines and skills your org configured in Baz so it judges the change by your standards rather than the model's defaults — including the calibrations that say what *not* to flag — then uses the Baz tools to check the change against repos you don't have checked out — the caller in another service that still passes the old signature, the consumer that reads a field you just renamed, the registration site your new enum value is missing from.
 
 ```text
 /baz:review                        # everything not yet on the base branch

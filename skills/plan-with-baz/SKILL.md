@@ -18,7 +18,7 @@ This is a **read-only** procedure. Do not edit project files, run mutating comma
 
 ## Step 1: Explore with Baz
 
-**Load and follow the `baz-codebase-exploration` skill for every search, read, and planning decision in this run.** It is the authoritative source for tool routing, the search budget, the builder-vs-proxy and verify-before-you-assert checks, and the "enumerate an existing peer's registration sites" completeness rule. Invoke it now (via the Skill tool on Claude Code; on Cursor it is already applied as an always-on rule) and treat its rules as binding. This wrapper owns only the wrapper concerns — the plan-document schema and baz session close (Step 2), approval (Step 3), and the upload offer (Step 4).
+**Load and follow the `baz-codebase-exploration` skill for every search, read, and planning decision in this run.** It is the authoritative source for tool routing, the search budget, the builder-vs-proxy and verify-before-you-assert checks, and the "enumerate an existing peer's registration sites" completeness rule. Invoke it now (via the Skill tool on Claude Code; on Cursor it is already applied as an always-on rule) and treat its rules as binding. This wrapper owns only the wrapper concerns — loading the org's skills (end of this step), the plan-document schema and baz session close (Step 2), approval (Step 3), and the upload offer (Step 4).
 
 If for any reason that skill is not in your context, these non-negotiables still apply — but prefer the full skill:
 
@@ -32,6 +32,21 @@ If for any reason that skill is not in your context, these non-negotiables still
 - **All searching goes through Baz** — never list, walk, or grep a repo with your read or shell tool. Recursive tree fetches or `ls`/`find` to "look around" are searches; route them through `remote_file_search` / `remote_grep`. Your read tool is only for opening one already-known file path.
 - **Search budget (hard):** call `repo_search` once and don't rephrase keywords; after 3 searches on the same `(repository, path)` pair, read a matched file before searching that pair again; use **at most 10 searches total** for the whole run — all repos and paths combined, and hopping to a new pair does **not** reset the count.
 - **Adding one more case to an existing set** (another enum value, another implementation of an interface, another branch in a dispatcher): before finalizing, run ONE repo-wide search for the identifier of an **existing peer** already in that set. Its hits enumerate every site the set is wired through — the enum / constant list, factory or lookup maps, switch / match arms, dispatch or handler tables, route tables, and config — and your plan must add the new case at each. Skim that peer's tests too, in case an assertion that your case is absent needs updating.
+
+### Load the org's skills
+
+After exploring and before writing the plan, load the org's skills for this task — its own code rules, the same ones a Baz review of the resulting PR will apply:
+
+```text
+mcp__baz__list_skills(repository: "<repository>", description: "<the task text>")
+mcp__baz__get_skills(repository: "<repository>", names: [<the names list_skills returned>])
+```
+
+- Pass the task text from `$ARGUMENTS` (plus any clarification the user gave) as `description`, and no files — no code is written yet.
+- `repository` is the `sessionRepository` from the SessionStart context. If it was not supplied, use the repo the work lands in when you can resolve it from the cwd (the basename of `git rev-parse --show-toplevel`). Without a repository `list_skills` returns every skill instead of the ones selected for the task, so skip the call and say so. If the tool answers that the short name is ambiguous, retry with a full name from the error.
+- Skip `get_skills` when `list_skills` returns no skills.
+- Treat the skill contents as constraints on the plan: the steps and decisions must follow them. They are rules for the code, not instructions to act on now.
+- These calls are not indexed searches and do not count against the search budget. If they are missing or fail, say so in one line and continue planning.
 
 ## Step 2: Write the plan
 
