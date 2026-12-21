@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/baz-scm/baz-plugin/compare/v0.16.1...v0.17.0) (2026-12-21)
+
+
+### Features
+
+* CR-6221 use skills tools in review and plan-with-baz ([#74](https://github.com/baz-scm/baz-plugin/issues/74)) ([6348b41](https://github.com/baz-scm/baz-plugin/commit/6348b4130a14040b0c60d139c35794d96ff3f2f7))
+
 ## [0.16.1](https://github.com/baz-scm/baz-plugin/compare/v0.16.0...v0.16.1) (2026-12-10)
 
 
